@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>きょうのやることボード</title>
+  <style>
+    :root {
+      --bg: #fff8f3;
+      --bg-dots: #ffe7dc;
+      --card: #ffffff;
+      --ink: #4a3f4a;
+      --muted: #9a8b9a;
+      --pink: #ff8fb1;
+      --pink-soft: #fff0f5;
+      --mint: #5ec9a7;
+      --mint-soft: #ecfaf4;
+      --lav: #a78bfa;
+      --lav-soft: #f4f0ff;
+      --sky: #64b5f6;
+      --sky-soft: #edf6ff;
+      --yellow: #ffd166;
+      --border: #f3e4eb;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: "Hiragino Maru Gothic ProN", -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--bg-dots) 1.5px, transparent 1.5px);
+      background-size: 18px 18px;
+      color: var(--ink);
+      padding: 14px 14px 96px;
+    }
+    .top {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 22px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+    }
+    .top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .date { font-size: 1.12rem; font-weight: 800; }
+    .status { font-size: 0.9rem; color: #ff6b9a; font-weight: 800; margin-top: 4px; }
+    .progress-wrap { margin-top: 8px; height: 12px; background: #f6ecf0; border-radius: 999px; overflow: hidden; }
+    .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--pink), var(--yellow), var(--mint)); transition: width 0.3s ease; }
+    .all-done { display: none; margin-top: 8px; padding: 8px 12px; border-radius: 14px; background: #fff4d4; color: #a36a00; font-weight: 800; text-align: center; }
+    .all-done.show { display: block; }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 12px; }
+    .tab { border: 2px solid var(--border); background: var(--card); border-radius: 18px; padding: 10px 4px; font-size: 0.82rem; font-weight: 800; color: var(--muted); cursor: pointer; }
+    .tab[data-tab="morning"].active { background: var(--pink); color: #fff; border-color: var(--pink); }
+    .tab[data-tab="homework"].active { background: var(--mint); color: #fff; border-color: var(--mint); }
+    .tab[data-tab="items"].active { background: var(--lav); color: #fff; border-color: var(--lav); }
+    .tab[data-tab="timer"].active { background: var(--sky); color: #fff; border-color: var(--sky); }
+    .card { background: var(--card); border: 2px solid var(--border); border-radius: 24px; padding: 16px; display: none; }
+    .card.active { display: block; }
+    h2 { margin: 0 0 12px; font-size: 1.1rem; }
+    .task { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-radius: 18px; background: var(--pink-soft); margin-bottom: 10px; font-size: 1.08rem; font-weight: 700; min-height: 54px; cursor: pointer; }
+    #tab-homework .task { background: var(--mint-soft); }
+    #tab-items .task { background: var(--lav-soft); }
+    .task input { width: 24px; height: 24px; flex: 0 0 auto; }
+    .task.done { background: #f5f5f7 !important; color: var(--muted); text-decoration: line-through; opacity: 0.78; }
+    .timer-display { font-size: 2.9rem; font-weight: 800; text-align: center; background: var(--sky-soft); color: #2f72ad; border: 2px dashed #b9dcfa; border-radius: 22px; padding: 18px 8px; margin: 12px 0 14px; font-variant-numeric: tabular-nums; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button { border: 2px solid var(--border); background: #fff; color: var(--ink); border-radius: 16px; padding: 10px 12px; font-size: 0.95rem; font-weight: 800; cursor: pointer; flex: 1; min-height: 46px; }
+    button.primary { background: var(--pink); color: #fff; border-color: var(--pink); }
+    button.sky { background: var(--sky); color: #fff; border-color: var(--sky); }
+    button.small { flex: 0 0 auto; padding: 7px 12px; min-height: 36px; font-size: 0.82rem; background: #fff0f5; color: #d95a84; }
+    .bottom-bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 2px solid var(--border); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); display: flex; }
+    .modal { position: fixed; inset: 0; background: var(--bg); z-index: 50; padding: 16px 16px 90px; overflow: auto; display: none; }
+    .modal.open { display: block; }
+    label.field-label { display: block; font-size: 0.92rem; font-weight: 800; margin: 12px 0 6px; }
+    textarea { width: 100%; min-height: 92px; border-radius: 16px; border: 2px solid var(--border); padding: 12px; font-size: 1rem; background: #fff; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="top-row">
+      <div class="date" id="dateText">きょう</div>
+      <button class="small" id="resetNowBtn">リセット</button>
+    </div>
+    <div class="status" id="completeBanner">できた：0 / 0</div>
+    <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="all-done" id="allDoneBanner">ぜんぶできた！えらい！</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="morning">あさ</button>
+    <button class="tab" data-tab="homework">しゅくだい</button>
+    <button class="tab" data-tab="items">もちもの</button>
+    <button class="tab" data-tab="timer">タイマー</button>
+  </div>
+
+  <section class="card active" id="tab-morning">
+    <h2>あさの ようい</h2>
+    <div id="morningList"></div>
+  </section>
+
+  <section class="card" id="tab-homework">
+    <h2>しゅくだい</h2>
+    <div id="homeworkList"></div>
+  </section>
+
+  <section class="card" id="tab-items">
+    <h2>きょうの もちもの <span id="dayLabel" style="font-size:0.85rem;color:var(--muted);"></span></h2>
+    <div id="itemsList"></div>
+  </section>
+
+  <section class="card" id="tab-timer">
+    <h2>タイマー</h2>
+    <div class="row">
+      <button data-min="3">3ふん</button>
+      <button data-min="5">5ふん</button>
+      <button data-min="10">10ふん</button>
+      <button data-min="15">15ふん</button>
+    </div>
+    <div class="timer-display" id="timerDisplay">05:00</div>
+    <div class="row">
+      <button class="sky" id="timerStartBtn">スタート</button>
+      <button id="timerStopBtn">ストップ</button>
+    </div>
+  </section>
+
+  <div class="bottom-bar">
+    <button class="primary" id="openEditBtn">へんしゅう</button>
+  </div>
+
+  <div class="modal" id="editModal">
+    <h2>おうちの人向け へんしゅう</h2>
+    <label class="field-label">あさの ようい（1行に1つ）</label>
+    <textarea id="editMorning"></textarea>
+    <label class="field-label">しゅくだい（1行に1つ）</label>
+    <textarea id="editHomework"></textarea>
+    <label class="field-label">きょうの曜日（<span id="editDayName"></span>）の もちもの（1行に1つ）</label>
+    <textarea id="editItems"></textarea>
+    <div class="row" style="margin-top:14px;">
+      <button id="closeEditBtn">とじる</button>
+      <button class="primary" id="saveEditBtn">ほぞんする</button>
+    </div>
+  </div>
+
+  <script>
+    var STORAGE_KEY = "kids_dashboard_cute_v2";
+    var DAYS_JP = ["にちようび","げつようび","かようび","すいようび","もくようび","きんようび","どようび"];
+    var today = new Date();
+    var todayKey = today.getFullYear() + "-" + (today.getMonth() + 1) + "-" + today.getDate();
+    var dow = today.getDay();
+
+    var defaultData = {
+      lastDate: todayKey,
+      morning: ["きがえ", "かおをあらう", "ごはんをたべる", "はみがき", "すいとう"],
+      homework: ["ほんよみ", "けいさんカード", "プリント"],
+      itemsByDay: {
+        0: [],
+        1: ["うわばき", "れんらくちょう", "たいいくぎ"],
+        2: ["れんらくちょう", "すいとう"],
+        3: ["れんらくちょう", "としょかんの本"],
+        4: ["れんらくちょう", "すいとう"],
+        5: ["うわばき", "れんらくちょう"],
+        6: []
+      },
+      checked: { morning: [], homework: [], items: [] }
+    };
+
+    function cloneDefault() { return JSON.parse(JSON.stringify(defaultData)); }
+    function loadData() {
+      try {
+        var raw = localStorage.getItem(STORAGE_KEY);
+        var data = raw ? Object.assign(cloneDefault(), JSON.parse(raw)) : cloneDefault();
+        if (data.lastDate !== todayKey) {
+          data.lastDate = todayKey;
+          data.checked = { morning: [], homework: [], items: [] };
+          saveData(data);
+        }
+        return data;
+      } catch (e) { return cloneDefault(); }
+    }
+    function saveData(data) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+    }
+
+    var state = loadData();
+
+    function renderList(elId, list, cat) {
+      var el = document.getElementById(elId);
+      el.innerHTML = "";
+      list.forEach(function (label, idx) {
+        var key = idx + ":" + label;
+        var checked = state.checked[cat].indexOf(key) !== -1;
+        var row = document.createElement("label");
+        row.className = "task" + (checked ? " done" : "");
+        var cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = checked;
+        cb.addEventListener("change", function () {
+          if (cb.checked) {
+            if (state.checked[cat].indexOf(key) === -1) state.checked[cat].push(key);
+          } else {
+            state.checked[cat] = state.checked[cat].filter(function (x) { return x !== key; });
+          }
+          saveData(state);
+          renderAll();
+        });
+        var span = document.createElement("span");
+        span.textContent = label;
+        row.appendChild(cb);
+        row.appendChild(span);
+        el.appendChild(row);
+      });
+    }
+
+    function renderAll() {
+      document.getElementById("dateText").textContent =
+        (today.getMonth() + 1) + "がつ" + today.getDate() + "にち（" + DAYS_JP[dow] + "）";
+      document.getElementById("dayLabel").textContent = DAYS_JP[dow];
+      document.getElementById("editDayName").textContent = DAYS_JP[dow];
+      var todayItems = state.itemsByDay[dow] || [];
+      renderList("morningList", state.morning, "morning");
+      renderList("homeworkList", state.homework, "homework");
+      renderList("itemsList", todayItems, "items");
+      var total = state.morning.length + state.homework.length + todayItems.length;
+      var done = state.checked.morning.length + state.checked.homework.length + state.checked.items.length;
+      var pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      document.getElementById("progressBar").style.width = pct + "%";
+      document.getElementById("completeBanner").textContent = "できた：" + done + " / " + total + "（" + pct + "%）";
+      document.getElementById("allDoneBanner").classList.toggle("show", total > 0 && done >= total);
+    }
+
+    document.querySelectorAll(".tab").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        document.querySelectorAll(".tab").forEach(function (t) { t.classList.remove("active"); });
+        document.querySelectorAll(".card").forEach(function (c) { c.classList.remove("active"); });
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    var remainingSec = 300;
+    var timerId = null;
+    function updateTimer() {
+      var m = String(Math.floor(remainingSec / 60)).padStart(2, "0");
+      var s = String(remainingSec % 60).padStart(2, "0");
+      document.getElementById("timerDisplay").textContent = m + ":" + s;
+    }
+    function playChime() {
+      try {
+        var AudioCtx = window.AudioContext || window.webkitAudioContext;
+        var ctx = new AudioCtx();
+        var osc = ctx.createOscillator();
+        osc.type = "sine";
+        osc.frequency.value = 880;
+        osc.connect(ctx.destination);
+        osc.start();
+        setTimeout(function () { osc.stop(); ctx.close(); }, 600);
+      } catch (e) {}
+    }
+    document.querySelectorAll("[data-min]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        clearInterval(timerId); timerId = null;
+        remainingSec = Number(btn.dataset.min) * 60;
+        updateTimer();
+      });
+    });
+    document.getElementById("timerStartBtn").addEventListener("click", function () {
+      if (timerId || remainingSec <= 0) return;
+      timerId = setInterval(function () {
+        remainingSec -= 1;
+        updateTimer();
+        if (remainingSec <= 0) { clearInterval(timerId); timerId = null; playChime(); }
+      }, 1000);
+    });
+    document.getElementById("timerStopBtn").addEventListener("click", function () {
+      clearInterval(timerId); timerId = null;
+    });
+
+    var modal = document.getElementById("editModal");
+    document.getElementById("openEditBtn").addEventListener("click", function () {
+      document.getElementById("editMorning").value = state.morning.join("\n");
+      document.getElementById("editHomework").value = state.homework.join("\n");
+      document.getElementById("editItems").value = (state.itemsByDay[dow] || []).join("\n");
+      modal.classList.add("open");
+    });
+    document.getElementById("closeEditBtn").addEventListener("click", function () { modal.classList.remove("open"); });
+    document.getElementById("saveEditBtn").addEventListener("click", function () {
+      var split = function (id) {
+        return document.getElementById(id).value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+      };
+      state.morning = split("editMorning");
+      state.homework = split("editHomework");
+      state.itemsByDay[dow] = split("editItems");
+      state.checked = { morning: [], homework: [], items: [] };
+      saveData(state);
+      modal.classList.remove("open");
+      renderAll();
+    });
+    document.getElementById("resetNowBtn").addEventListener("click", function () {
+      state.checked = { morning: [], homework: [], items: [] };
+      saveData(state);
+      renderAll();
+    });
+
+    updateTimer();
+    renderAll();
+  </script>
+</body>
+</html>
